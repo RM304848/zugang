@@ -140,6 +140,10 @@ class Store:
             con.execute("DELETE FROM zugang_session WHERE user_id = ? AND token_hash != ?",
                         (user_id, token_hash(keep_token) if keep_token else ""))
 
+    def delete_user(self, user_id: str) -> None:
+        with self.tx() as con:
+            con.execute("DELETE FROM zugang_user WHERE id = ?", (user_id,))
+
     def set_roles(self, user_id: str, roles) -> None:
         with self.tx() as con:
             con.execute("DELETE FROM zugang_role WHERE user_id = ?", (user_id,))

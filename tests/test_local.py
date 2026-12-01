@@ -170,3 +170,16 @@ def test_wrong_current_password_counts_as_a_failed_attempt(tmp_path):
             z.users.change_password(uid, "wrong-wrong", "brand-new-pw-1")
     with pytest.raises(ModeError, match="Zu viele"):
         z.users.change_password(uid, "long-enough-pw", "brand-new-pw-1")
+
+
+def test_delete_user_removes_roles_and_sessions(tmp_path):
+    _, z, c = setup(tmp_path)
+    z.users.create("anna", "long-enough-pw", ("user",))
+    c.post("/anmeldung", data={"name": "rahul", "password": "long-enough-pw"})
+    ids = {u.name: u.id for u in z.users.list()}
+    z.users.delete(ids["rahul"])
+    assert [u.name for u in z.users.list()] == ["anna"]
+    assert c.get("/", follow_redirects=False).status_code == 303
+    with z.store.tx() as con:
+        assert con.execute("SELECT COUNT(*) FROM zugang_role WHERE user_id = ?",
+                           (ids["rahul"],)).fetchone()[0] == 0

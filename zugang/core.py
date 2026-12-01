@@ -365,6 +365,11 @@ class Users:
             raise ModeError("Unbekannte Rolle.")
         self._z.store.set_roles(user_id, roles)
 
+    def delete(self, user_id: str) -> None:
+        """Removes the user with roles and sessions. What happens to the app's data is the
+        app's business (access.md, point 7)."""
+        self._z.store.delete_user(user_id)
+
     def link_external_id(self, user_id: str, sub: str) -> None:
         """An admin links an existing user to a Pocket ID account (login-mode rule 2)."""
         other = self._z.store.find_by_external_id(sub)

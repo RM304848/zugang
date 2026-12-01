@@ -8,6 +8,7 @@ For app developers:
   have them checked once; a correct password logs in and the hash is replaced by argon2.
 - `z.users.change_password(user_id, current, new, keep_token=None)`: for the settings page; a wrong
   current password counts like a wrong login, other sessions end.
+- `z.users.delete(user_id)`: removes a user with roles and sessions.
 
 ## 0.1.0 (unreleased)
 
