@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<p>Wie soll die App geöffnet werden?</p>
+<form method="post" action="/einrichten">
+  <div class="option"><label><input type="radio" name="mode" value="none" checked>
+    <strong>Kein Login</strong></label>
+    <div>Anyone using this computer can open the app. Good for your own computer.</div></div>
+  <div class="option"><label><input type="radio" name="mode" value="local">
+    <strong>Lokaler Login</strong></label>
+    <div>Each person has their own password and sees only their own data. Good for shared computers or several people.</div></div>
+  <p>Nur für den lokalen Login:</p>
+  <label for="name">Name</label><input type="text" id="name" name="name" autocomplete="username">
+  <label for="pw">Passwort (mindestens {{ min_length }} Zeichen)</label>
+  <input type="password" id="pw" name="password" autocomplete="new-password">
+  <button type="submit">Weiter</button>
+</form>
+{% endblock %}

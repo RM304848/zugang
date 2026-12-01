@@ -1,0 +1,48 @@
+[project]
+name = "zugang"
+dynamic = ["version"]
+description = "Shared login building block for the home apps: no login, local login, Pocket ID (OIDC)"
+requires-python = ">=3.12"
+# Exact versions: a security building block is not allowed to change under us.
+dependencies = [
+    "Authlib==1.9.10",
+    "argon2-cffi==25.1.0",
+    "httpx==0.29.0",
+    "itsdangerous==2.2.0",
+    "fastapi==0.165.0",
+    "Jinja2==3.1.6",
+    "python-multipart==0.0.34",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0", "respx==0.23.1", "ruff==0.17.6"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "zugang.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["zugang*"]
+
+[tool.setuptools.package-data]
+zugang = ["templates/*.html"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+pythonpath = ["."]
+filterwarnings = ["ignore:Using `httpx` with"]
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "RUF"]
+ignore = ["A002", "RUF001", "RUF002", "RUF003"]  # A002: `next` is the query parameter name
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["SIM115"]
