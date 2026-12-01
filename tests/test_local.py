@@ -131,3 +131,42 @@ def test_without_the_hook_a_legacy_hash_never_matches(tmp_path):
     with z.store.tx() as con:
         con.execute("UPDATE zugang_user SET password_hash = 'old$x'")
     assert c.post("/anmeldung", data={"name": "rahul", "password": "x"}).status_code == 401
+
+
+# ---- change password from the app's settings page
+
+def test_change_password_needs_the_current_one_and_keeps_only_this_session(tmp_path):
+    import pytest
+
+    from zugang import ModeError
+
+    t = [1000.0]
+    _, z, c = setup(tmp_path, clock=lambda: t[0])
+    c.post("/anmeldung", data={"name": "rahul", "password": "long-enough-pw"})
+    other = TestClient(c.app)
+    other.post("/anmeldung", data={"name": "rahul", "password": "long-enough-pw"})
+    uid = z.users.list()[0].id
+    with pytest.raises(ModeError):
+        z.users.change_password(uid, "wrong-wrong", "brand-new-pw-1")
+    t[0] += 60                                     # the wait after a wrong one has passed
+    z.users.change_password(uid, "long-enough-pw", "brand-new-pw-1",
+                            keep_token=c.cookies.get("demo_zugang"))
+    assert c.get("/").status_code == 200          # this session stays
+    assert other.get("/", follow_redirects=False).status_code == 303  # the other one ends
+    assert c.post("/anmeldung", data={"name": "rahul", "password": "brand-new-pw-1"},
+                  follow_redirects=False).status_code == 303
+
+
+def test_wrong_current_password_counts_as_a_failed_attempt(tmp_path):
+    import pytest
+
+    from zugang import ModeError
+
+    t = [1000.0]
+    _, z, _ = setup(tmp_path, clock=lambda: t[0])
+    uid = z.users.list()[0].id
+    for _ in range(3):
+        with pytest.raises(ModeError):
+            z.users.change_password(uid, "wrong-wrong", "brand-new-pw-1")
+    with pytest.raises(ModeError, match="Zu viele"):
+        z.users.change_password(uid, "long-enough-pw", "brand-new-pw-1")

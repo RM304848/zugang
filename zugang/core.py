@@ -332,6 +332,34 @@ class Users:
             raise ModeError(f"Das Passwort braucht mindestens {passwords.MIN_LENGTH} Zeichen.")
         self._z.store.set_password_hash(user_id, passwords.hash_password(password))
 
+    def change_password(self, user_id: str, current: str, new: str,
+                        keep_token: str | None = None) -> None:
+        """From the app's settings page: the current password must be right.
+
+        A wrong one counts like a wrong login (same growing wait), so a stolen cookie cannot
+        be used to guess the password here. Other sessions end; `keep_token` stays.
+        """
+        z = self._z
+        user = z.store.get_user(user_id)
+        found = z.store.find_by_name(user.name) if user else None
+        if not found:
+            raise ModeError("Den Nutzer gibt es nicht.")
+        wait = z._throttle.wait(user.name)
+        if wait:
+            raise ModeError(f"Zu viele Versuche. Bitte in {wait} Sekunden erneut versuchen.")
+        stored = found[1]
+        ok = passwords.verify(current, stored)
+        if (not ok and stored and not stored.startswith("$argon2") and z._legacy_verify
+                and z._legacy_verify(stored, current)):
+            ok = True
+        if not ok:
+            z._throttle.fail(user.name)
+            raise ModeError("Das aktuelle Passwort stimmt nicht.")
+        if len(new) < passwords.MIN_LENGTH:
+            raise ModeError(f"Das Passwort braucht mindestens {passwords.MIN_LENGTH} Zeichen.")
+        z._throttle.ok(user.name)
+        z.store.set_password_hash(user_id, passwords.hash_password(new), keep_token)
+
     def set_roles(self, user_id: str, roles: tuple[str, ...]) -> None:
         if any(r not in self._z.config.roles for r in roles):
             raise ModeError("Unbekannte Rolle.")

@@ -131,11 +131,14 @@ class Store:
                             [(user_id, r) for r in roles])
         return user_id
 
-    def set_password_hash(self, user_id: str, password_hash: str) -> None:
+    def set_password_hash(self, user_id: str, password_hash: str,
+                          keep_token: str | None = None) -> None:
+        """Sets the hash; all sessions of the user end, except the one of `keep_token`."""
         with self.tx() as con:
             con.execute("UPDATE zugang_user SET password_hash = ? WHERE id = ?",
                         (password_hash, user_id))
-            con.execute("DELETE FROM zugang_session WHERE user_id = ?", (user_id,))
+            con.execute("DELETE FROM zugang_session WHERE user_id = ? AND token_hash != ?",
+                        (user_id, token_hash(keep_token) if keep_token else ""))
 
     def set_roles(self, user_id: str, roles) -> None:
         with self.tx() as con:

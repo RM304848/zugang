@@ -6,6 +6,8 @@ For app developers:
 
 - `Zugang(..., legacy_verify=fn)`: an app that brings password hashes of its own old login can
   have them checked once; a correct password logs in and the hash is replaced by argon2.
+- `z.users.change_password(user_id, current, new, keep_token=None)`: for the settings page; a wrong
+  current password counts like a wrong login, other sessions end.
 
 ## 0.1.0 (unreleased)
 
