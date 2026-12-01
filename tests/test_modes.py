@@ -16,9 +16,9 @@ def test_start_screen_offers_only_the_two_standalone_modes(tmp_path):
     r = c.get("/", follow_redirects=False)
     assert r.status_code in (302, 303) and r.headers["location"].startswith("/einrichten")
     page = c.get("/einrichten").text
-    assert "Anyone using this computer can open the app. Good for your own computer." in page
-    assert ("Each person has their own password and sees only their own data. "
-            "Good for shared computers or several people.") in page
+    assert "Jeder, der diesen Computer benutzt, kann die App öffnen. Gut für den eigenen Computer." in page
+    assert ("Jede Person hat ein eigenes Passwort und sieht nur die eigenen Daten. "
+            "Gut für gemeinsam genutzte Computer oder mehrere Personen.") in page
     assert "Pocket" not in page and "pocket" not in page
     assert sorted(re.findall(r'name="mode" value="([^"]+)"', page)) == ["local", "none"]
 

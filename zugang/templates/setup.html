@@ -4,10 +4,10 @@
 <form method="post" action="/einrichten">
   <div class="option"><label><input type="radio" name="mode" value="none" checked>
     <strong>Kein Login</strong></label>
-    <div>Anyone using this computer can open the app. Good for your own computer.</div></div>
+    <div>Jeder, der diesen Computer benutzt, kann die App öffnen. Gut für den eigenen Computer.</div></div>
   <div class="option"><label><input type="radio" name="mode" value="local">
     <strong>Lokaler Login</strong></label>
-    <div>Each person has their own password and sees only their own data. Good for shared computers or several people.</div></div>
+    <div>Jede Person hat ein eigenes Passwort und sieht nur die eigenen Daten. Gut für gemeinsam genutzte Computer oder mehrere Personen.</div></div>
   <p>Nur für den lokalen Login:</p>
   <label for="name">Name</label><input type="text" id="name" name="name" autocomplete="username">
   <label for="pw">Passwort (mindestens {{ min_length }} Zeichen)</label>
