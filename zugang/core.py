@@ -72,6 +72,10 @@ class Zugang:
         self.users = Users(self)
         self.cookie = f"{app}_zugang"
 
+    def add_template_globals(self, **names) -> None:
+        """For the app's own page templates (`templates=`): names they use, e.g. `statisch`."""
+        self._jinja.globals.update(names)
+
     # ------------------------------------------------------------------ mode
     @property
     def mode(self) -> str | None:

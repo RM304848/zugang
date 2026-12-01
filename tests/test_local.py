@@ -183,3 +183,18 @@ def test_delete_user_removes_roles_and_sessions(tmp_path):
     with z.store.tx() as con:
         assert con.execute("SELECT COUNT(*) FROM zugang_role WHERE user_id = ?",
                            (ids["rahul"],)).fetchone()[0] == 0
+
+
+def test_app_templates_can_use_app_globals(tmp_path):
+    from fastapi import FastAPI
+
+    from zugang import Zugang
+
+    (tmp_path / "t").mkdir()
+    (tmp_path / "t" / "setup.html").write_text("{{ wort() }}")
+    z = Zugang(app="demo", roles=("user",), store=tmp_path / "d.sqlite", env={},
+               templates=tmp_path / "t")
+    z.add_template_globals(wort=lambda: "Servus")
+    app = FastAPI()
+    z.install(app)
+    assert TestClient(app).get("/einrichten").text == "Servus"
