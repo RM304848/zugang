@@ -1,6 +1,6 @@
 """Shared login building block: mechanics only, never an app's permission rules."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from zugang.core import Identity, ModeError, StartupError, User, Zugang
 

@@ -54,7 +54,11 @@ class Zugang:
 
     def __init__(self, app: str, roles: tuple[str, ...], store: Path | str, *,
                  env: Mapping[str, str] | None = None, templates: Path | str | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time,
+                 legacy_verify: Callable[[str, str], bool] | None = None) -> None:
+        # `legacy_verify(stored_hash, password)`: for an app that brings hashes of its own
+        # old login. A correct answer logs the person in and the hash becomes argon2.
+        self._legacy_verify = legacy_verify
         self.config = cfg_mod.read(app, tuple(roles), os.environ if env is None else env)
         self.store = Store(store)
         self.clock = clock
@@ -248,6 +252,10 @@ class Zugang:
                                      "erneut versuchen.")
             found = z.store.find_by_name(name)
             ok = passwords.verify(password, found[1] if found else None)
+            if (found and not ok and found[1] and not found[1].startswith("$argon2")
+                    and z._legacy_verify and z._legacy_verify(found[1], password)):
+                ok = True
+                z.store.set_password_hash(found[0].id, passwords.hash_password(password))
             if not found or not ok:
                 z._throttle.fail(name)
                 return z._page("login.html", 401, error="Name oder Passwort stimmt nicht.")

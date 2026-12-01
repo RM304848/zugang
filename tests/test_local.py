@@ -87,3 +87,47 @@ def test_login_next_cannot_leave_the_site(tmp_path):
     r = c.post("/anmeldung?next=//evil.example", data={"name": "rahul",
                "password": "long-enough-pw"}, follow_redirects=False)
     assert r.headers["location"] == "/"
+
+
+# ---- legacy hashes (an app that came from its own login brings old hashes along)
+
+def _legacy_app(tmp_path):
+    from tests.example_app import build
+
+    app, z = build(tmp_path, legacy_verify=lambda stored, pw: stored == f"old${pw}")
+    c = TestClient(app)
+    c.post("/einrichten", data={"mode": "local", "name": "rahul", "password": "long-enough-pw"})
+    uid = z.users.list()[0].id
+    with z.store.tx() as con:
+        con.execute("UPDATE zugang_user SET password_hash = ? WHERE id = ?",
+                    ("old$alt-passwort", uid))
+    return z, c
+
+
+def test_legacy_hash_logs_in_once_and_becomes_argon2(tmp_path):
+    z, c = _legacy_app(tmp_path)
+    r = c.post("/anmeldung", data={"name": "rahul", "password": "alt-passwort"},
+               follow_redirects=False)
+    assert r.status_code == 303
+    assert z.store.find_by_name("rahul")[1].startswith("$argon2id$")
+    r = c.post("/anmeldung", data={"name": "rahul", "password": "alt-passwort"},
+               follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_legacy_hash_wrong_password_is_refused_and_kept(tmp_path):
+    z, c = _legacy_app(tmp_path)
+    r = c.post("/anmeldung", data={"name": "rahul", "password": "falsch-falsch"})
+    assert r.status_code == 401
+    assert z.store.find_by_name("rahul")[1] == "old$alt-passwort"
+
+
+def test_without_the_hook_a_legacy_hash_never_matches(tmp_path):
+    from tests.example_app import build
+
+    app, z = build(tmp_path)
+    c = TestClient(app)
+    c.post("/einrichten", data={"mode": "local", "name": "rahul", "password": "long-enough-pw"})
+    with z.store.tx() as con:
+        con.execute("UPDATE zugang_user SET password_hash = 'old$x'")
+    assert c.post("/anmeldung", data={"name": "rahul", "password": "x"}).status_code == 401
