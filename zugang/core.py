@@ -71,6 +71,14 @@ class Zugang:
         self._client = oidc.build_client(self.config) if self.config.pocket_id else None
         self.users = Users(self)
         self.cookie = f"{app}_zugang"
+        # Behind the public host the app sits under this path (`<APP>_BASE_PATH`). The app
+        # itself sees paths without it (the proxy strips it), so only what goes out gets it.
+        self.base = self.config.base_path
+        self._jinja.globals["B"] = self.base
+
+    def zu(self, path: str) -> str:
+        """`path` as the browser needs it: with the app's base path in front."""
+        return self.base + path
 
     def add_template_globals(self, **names) -> None:
         """For the app's own page templates (`templates=`): names they use, e.g. `statisch`."""
@@ -174,12 +182,13 @@ class Zugang:
         if identity is not None:
             return identity
         mode = self.mode
-        base = {None: "/einrichten", "local": "/anmeldung", "pocket-id": "/auth/login"}.get(mode)
-        if base is None:
+        login = {None: "/einrichten", "local": "/anmeldung", "pocket-id": "/auth/login"}.get(mode)
+        if login is None:
             raise HTTPException(500, "Login-Zustand unklar.")
+        target = self.zu(login)
         if mode in ("local", "pocket-id") and request.method == "GET":
-            base += f"?next={quote(safe_next(request.url.path))}"
-        raise HTTPException(303, headers={"Location": base})
+            target += f"?next={quote(safe_next(request.url.path))}"
+        raise HTTPException(303, headers={"Location": target})
 
     # ---------------------------------------------------------------- pages
     def _page(self, name: str, status: int = 200, **ctx) -> HTMLResponse:
@@ -188,10 +197,11 @@ class Zugang:
             min_length=passwords.MIN_LENGTH, **ctx), status_code=status)
 
     def _start_session(self, user_id: str, groups: list[str] | None, redirect: str) -> Response:
+        """`redirect` is a path inside the app (no base path)."""
         now = self.clock()
         seconds = self.OIDC_SESSION_SECONDS if groups is not None else self.LOCAL_SESSION_SECONDS
         token = self.store.create_session(user_id, groups, now + seconds, now)
-        response = RedirectResponse(redirect, status_code=303)
+        response = RedirectResponse(self.zu(redirect), status_code=303)
         response.set_cookie(self.cookie, token, max_age=seconds, httponly=True, samesite="lax",
                             secure=self.config.secure_cookies, path="/")
         return response
@@ -218,7 +228,7 @@ class Zugang:
         def setup_page():
             standalone_only()
             if z.mode is not None:
-                return RedirectResponse("/", status_code=303)
+                return RedirectResponse(z.zu("/"), status_code=303)
             return z._page("setup.html", title="Willkommen")
 
         @r.post("/einrichten")
@@ -235,14 +245,14 @@ class Zugang:
             except ModeError as e:
                 code = 403 if z.mode is not None else 400
                 return z._page("setup.html", code, title="Willkommen", error=str(e))
-            return RedirectResponse("/", status_code=303)
+            return RedirectResponse(z.zu("/"), status_code=303)
 
         @r.get("/anmeldung")
         def login_page(next: str | None = None):
             if z.config.pocket_id:
-                return RedirectResponse("/auth/login", status_code=303)
+                return RedirectResponse(z.zu("/auth/login"), status_code=303)
             if z.mode != "local":
-                return RedirectResponse("/", status_code=303)
+                return RedirectResponse(z.zu("/"), status_code=303)
             return z._page("login.html", next=safe_next(next) if next else None)
 
         @r.post("/anmeldung")
@@ -271,7 +281,7 @@ class Zugang:
             token = request.cookies.get(z.cookie)
             if token:
                 z.store.delete_session(token)
-            response = RedirectResponse("/", status_code=303)
+            response = RedirectResponse(z.zu("/"), status_code=303)
             response.delete_cookie(z.cookie, path="/")
             return response
 

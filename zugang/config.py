@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -23,6 +24,7 @@ class Config:
     client_id: str = ""
     client_secret: str = ""
     public_url: str = ""
+    base_path: str = ""     # where the app sits behind the public host, e.g. "/bindung"
 
     @property
     def secure_cookies(self) -> bool:
@@ -30,6 +32,17 @@ class Config:
 
     def group(self, role: str) -> str:
         return f"app-{self.app}-{role}"
+
+
+_BASIS = re.compile(r"/[a-z0-9][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*")
+
+
+def base_path(value: str) -> str:
+    """`<APP>_BASE_PATH`: "" (at the root) or a path like "/bindung" (no trailing slash)."""
+    value = value.strip().rstrip("/")
+    if value and not _BASIS.fullmatch(value):
+        raise StartupError(f"BASE_PATH muss wie „/bindung“ aussehen, nicht {value!r}.")
+    return value
 
 
 def read(app: str, roles: tuple[str, ...], env: Mapping[str, str]) -> Config:
@@ -44,8 +57,9 @@ def read(app: str, roles: tuple[str, ...], env: Mapping[str, str]) -> Config:
             f"{prefix}LOGIN darf nur „pocket-id“ sein. Kein Login und lokaler Login "
             "werden auf dem Startbildschirm gewählt, nicht per Einstellung.")
     only = env.get(prefix + "ONLY_THIS_COMPUTER", "").strip() == "1"
+    basis = base_path(env.get(prefix + "BASE_PATH", ""))
     if login == "":
-        return Config(app, tuple(roles), False, only)
+        return Config(app, tuple(roles), False, only, base_path=basis)
     values = {k: env.get(prefix + k, "").strip()
               for k in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL")}
     for key, value in values.items():
@@ -56,4 +70,4 @@ def read(app: str, roles: tuple[str, ...], env: Mapping[str, str]) -> Config:
             raise StartupError(f"{prefix}{key} muss mit https:// beginnen.")
     return Config(app, tuple(roles), True, only, values["OIDC_ISSUER"].rstrip("/"),
                   values["OIDC_CLIENT_ID"], values["OIDC_CLIENT_SECRET"],
-                  values["PUBLIC_URL"].rstrip("/"))
+                  values["PUBLIC_URL"].rstrip("/"), base_path=basis)

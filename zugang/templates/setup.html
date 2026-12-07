@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block body %}
 <p>Wie soll die App geöffnet werden?</p>
-<form method="post" action="/einrichten">
+<form method="post" action="{{ B }}/einrichten">
   <div class="option"><label><input type="radio" name="mode" value="none" checked>
     <strong>Kein Login</strong></label>
     <div>Jeder, der diesen Computer benutzt, kann die App öffnen. Gut für den eigenen Computer.</div></div>
