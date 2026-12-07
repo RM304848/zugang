@@ -58,8 +58,11 @@ def read(app: str, roles: tuple[str, ...], env: Mapping[str, str]) -> Config:
             "werden auf dem Startbildschirm gewählt, nicht per Einstellung.")
     only = env.get(prefix + "ONLY_THIS_COMPUTER", "").strip() == "1"
     basis = base_path(env.get(prefix + "BASE_PATH", ""))
+    public = env.get(prefix + "PUBLIC_URL", "").strip().rstrip("/")
+    if public and not public.startswith("https://"):
+        raise StartupError(f"{prefix}PUBLIC_URL muss mit https:// beginnen.")
     if login == "":
-        return Config(app, tuple(roles), False, only, base_path=basis)
+        return Config(app, tuple(roles), False, only, public_url=public, base_path=basis)
     values = {k: env.get(prefix + k, "").strip()
               for k in ("OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "PUBLIC_URL")}
     for key, value in values.items():

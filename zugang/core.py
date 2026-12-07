@@ -92,9 +92,20 @@ class Zugang:
             return "pocket-id"
         return self.store.get_setting("mode")
 
+    @property
+    def public(self) -> bool:
+        """Reachable from the internet (PUBLIC_URL set). The bind address does not show that
+        (Tailscale Funnel proxies from localhost), so this decides, not the address."""
+        return bool(self.config.public_url)
+
     def check_startup(self, host: str) -> None:
         """Call before the server starts, with the address it will listen on."""
         mode = self.mode
+        if self.public and mode == "none":
+            raise StartupError(
+                f"„Kein Login“ geht nicht mit einer öffentlichen Adresse ({self._prefix}PUBLIC_URL "
+                "ist gesetzt). Den Modus lokal wählen: vorher ohne PUBLIC_URL auf "
+                "127.0.0.1 starten.")
         local = host in LOOPBACK
         if mode in ("none", None) and not local and not self.config.only_this_computer:
             what = ("Der Login-Modus ist noch nicht gewählt: der Startbildschirm darf nicht "
@@ -117,6 +128,8 @@ class Zugang:
             raise ModeError("Der Modus kommt aus der Konfiguration (Pocket ID).")
         if mode not in ("none", "local"):
             raise ModeError("Wählbar sind nur „none“ und „local“.")
+        if mode == "none" and self.public:
+            raise ModeError("„Kein Login“ geht nicht mit einer öffentlichen Adresse.")
         if password is not None and len(password) < passwords.MIN_LENGTH:
             raise ModeError(f"Das Passwort braucht mindestens {passwords.MIN_LENGTH} Zeichen.")
         users = self.store.list_users()
@@ -224,11 +237,20 @@ class Zugang:
             if z.config.pocket_id:
                 raise HTTPException(404)
 
+        def public_refusal():
+            # Public: the first visitor must not choose the mode. It is chosen on this
+            # computer beforehand (see check_startup).
+            return z._page("denied.html", 403, title="Nicht eingerichtet",
+                           message="Der Login-Modus ist nicht eingerichtet. Hier kann er "
+                                   "nicht gewählt werden.")
+
         @r.get("/einrichten")
         def setup_page():
             standalone_only()
             if z.mode is not None:
                 return RedirectResponse(z.zu("/"), status_code=303)
+            if z.public:
+                return public_refusal()
             return z._page("setup.html", title="Willkommen")
 
         @r.post("/einrichten")
@@ -237,6 +259,8 @@ class Zugang:
             if z.mode is not None:
                 return z._page("denied.html", 403, title="Schon eingerichtet",
                                message="Der Login-Modus ist schon gewählt.")
+            if z.public:
+                return public_refusal()
             if mode not in ("none", "local"):
                 return z._page("setup.html", 400, title="Willkommen",
                                error="Bitte einen der beiden Wege wählen.")
