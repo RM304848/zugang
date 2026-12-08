@@ -57,6 +57,9 @@ class Store:
         self.path = str(path)
         with self.tx() as con:
             con.executescript(SCHEMA)
+            # Databases from before 0.3.3 have no id_token column yet.
+            if "id_token" not in {r["name"] for r in con.execute("PRAGMA table_info(zugang_session)")}:
+                con.execute("ALTER TABLE zugang_session ADD COLUMN id_token TEXT")
 
     @contextmanager
     def tx(self):
@@ -156,14 +159,22 @@ class Store:
 
     # ---- sessions
     def create_session(self, user_id: str, groups: list[str] | None, expires_at: float,
-                       now: float) -> str:
+                       now: float, id_token: str | None = None) -> str:
         token = secrets.token_urlsafe(32)
         with self.tx() as con:
             con.execute("DELETE FROM zugang_session WHERE expires_at < ?", (now,))
-            con.execute("INSERT INTO zugang_session VALUES (?, ?, ?, ?)",
+            con.execute("INSERT INTO zugang_session (token_hash, user_id, groups, expires_at, id_token) "
+                        "VALUES (?, ?, ?, ?, ?)",
                         (token_hash(token), user_id,
-                         None if groups is None else json.dumps(groups), expires_at))
+                         None if groups is None else json.dumps(groups), expires_at, id_token))
         return token
+
+    def session_id_token(self, token: str) -> str | None:
+        """The Pocket ID id_token this session was started with, if any (for the logout hint)."""
+        with self.tx() as con:
+            row = con.execute("SELECT id_token FROM zugang_session WHERE token_hash = ?",
+                              (token_hash(token),)).fetchone()
+        return row["id_token"] if row else None
 
     def get_session(self, token: str, now: float):
         """(user, groups-or-None) for a live session, else None."""

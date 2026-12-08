@@ -209,11 +209,12 @@ class Zugang:
             title=ctx.pop("title", "Anmeldung"), error=ctx.pop("error", None),
             min_length=passwords.MIN_LENGTH, **ctx), status_code=status)
 
-    def _start_session(self, user_id: str, groups: list[str] | None, redirect: str) -> Response:
+    def _start_session(self, user_id: str, groups: list[str] | None, redirect: str,
+                       id_token: str | None = None) -> Response:
         """`redirect` is a path inside the app (no base path)."""
         now = self.clock()
         seconds = self.OIDC_SESSION_SECONDS if groups is not None else self.LOCAL_SESSION_SECONDS
-        token = self.store.create_session(user_id, groups, now + seconds, now)
+        token = self.store.create_session(user_id, groups, now + seconds, now, id_token)
         response = RedirectResponse(self.zu(redirect), status_code=303)
         response.set_cookie(self.cookie, token, max_age=seconds, httponly=True, samesite="lax",
                             secure=self.config.secure_cookies, path="/")
@@ -303,16 +304,19 @@ class Zugang:
         @r.post("/abmelden")
         async def logout(request: Request):
             token = request.cookies.get(z.cookie)
+            id_token = z.store.session_id_token(token) if token else None
             if token:
                 z.store.delete_session(token)
             target = z.zu("/")
             if z._client:
                 # Also end the Pocket ID session, so the next visit asks for a sign-in again.
+                # The id_token_hint lets Pocket ID do that without a confirmation page.
                 end = (await z._client.load_server_metadata()).get("end_session_endpoint")
                 if end:
+                    hint = {"id_token_hint": id_token} if id_token else {}
                     target = end + "?" + urlencode({
                         "client_id": z.config.client_id,
-                        "post_logout_redirect_uri": f"{z.config.public_url}/"})
+                        "post_logout_redirect_uri": f"{z.config.public_url}/", **hint})
             response = RedirectResponse(target, status_code=303)
             response.delete_cookie(z.cookie, path="/")
             return response
@@ -346,7 +350,7 @@ class Zugang:
                 return z._page("denied.html", 403, title="Kein Zugang",
                                message="Dein Konto hat keinen Zugang zu dieser App.")
             user = z.users.upsert_external(sub, claims, roles)
-            return z._start_session(user.id, groups, target)
+            return z._start_session(user.id, groups, target, token.get("id_token"))
 
         return r
 

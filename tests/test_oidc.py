@@ -36,6 +36,7 @@ def test_logout_also_ends_pocket_id_session(c, pocket):
     assert r.status_code == 303
     assert r.headers["location"].startswith(f"{ISSUER}/api/oidc/end-session?")
     assert "post_logout_redirect_uri=https%3A%2F%2Fdemo.example.test%2F" in r.headers["location"]
+    assert "id_token_hint=" in r.headers["location"]
     assert c.get("/", follow_redirects=False).status_code in (302, 303)
 
 
