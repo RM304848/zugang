@@ -32,6 +32,7 @@ class FakePocketId:
                 "issuer": ISSUER,
                 "authorization_endpoint": f"{ISSUER}/authorize",
                 "token_endpoint": f"{ISSUER}/api/oidc/token",
+                "end_session_endpoint": f"{ISSUER}/api/oidc/end-session",
                 "jwks_uri": f"{ISSUER}/.well-known/jwks.json",
                 "id_token_signing_alg_values_supported": ["RS256"],
             }))

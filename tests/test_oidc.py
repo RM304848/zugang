@@ -30,6 +30,15 @@ def test_valid_login_works(c, pocket):
     assert c.get("/").status_code == 200
 
 
+def test_logout_also_ends_pocket_id_session(c, pocket):
+    assert pocket.finish(c, pocket.start(c)).status_code in (302, 303)
+    r = c.post("/abmelden", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith(f"{ISSUER}/api/oidc/end-session?")
+    assert "post_logout_redirect_uri=https%3A%2F%2Fdemo.example.test%2F" in r.headers["location"]
+    assert c.get("/", follow_redirects=False).status_code in (302, 303)
+
+
 def test_forged_signature_refused(c, pocket):
     pocket.sign_with = pocket.evil_key        # same kid, different key
     refused(c, pocket.finish(c, pocket.start(c)))

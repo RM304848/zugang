@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -301,11 +301,19 @@ class Zugang:
             return z._start_session(found[0].id, None, safe_next(next))
 
         @r.post("/abmelden")
-        def logout(request: Request):
+        async def logout(request: Request):
             token = request.cookies.get(z.cookie)
             if token:
                 z.store.delete_session(token)
-            response = RedirectResponse(z.zu("/"), status_code=303)
+            target = z.zu("/")
+            if z._client:
+                # Also end the Pocket ID session, so the next visit asks for a sign-in again.
+                end = (await z._client.load_server_metadata()).get("end_session_endpoint")
+                if end:
+                    target = end + "?" + urlencode({
+                        "client_id": z.config.client_id,
+                        "post_logout_redirect_uri": f"{z.config.public_url}/"})
+            response = RedirectResponse(target, status_code=303)
             response.delete_cookie(z.cookie, path="/")
             return response
 
